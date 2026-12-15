@@ -1,0 +1,28 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run entry and check the gate
+        run: |
+          sudo mkdir -p /output && sudo chown "$USER" /output
+          python3 -P -s main.py
+          python3 - <<'EOF'
+          import os, struct
+          path = "/output/entry.png"
+          data = open(path, "rb").read()
+          assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          width, height = struct.unpack(">II", data[16:24])
+          assert (width, height) == (1024, 1024), f"size {width}x{height}"
+          assert len(data) <= 1_048_576, f"{len(data)} bytes over 1 MiB gate"
+          print(f"OK: {width}x{height} PNG, {len(data)} bytes")
+          EOF
